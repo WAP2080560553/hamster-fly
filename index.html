@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>让仓鼠飞 · Hamster Fly</title>
+<meta name="description" content="拉满弓弦把仓鼠射出去，让它在网页边缘疯狂弹跳。撞墙一次计 10 次反弹，攒够了就升级，最高九级。">
+<meta name="theme-color" content="#ffe6bd">
+<meta property="og:title" content="让仓鼠飞">
+<meta property="og:description" content="拉满弓弦把仓鼠射出去，让它在网页边缘疯狂弹跳。">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/hamster-face.svg">
+<link rel="apple-touch-icon" href="assets/hamster-face.svg">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="app">
+  <!-- ================= 游戏区 ================= -->
+  <main id="playfield">
+    <canvas id="stage"></canvas>
+
+    <div id="hud" class="hud">
+      <button id="btn-panel" class="round-btn" title="展开面板">☰</button>
+      <div class="hud-chip">
+        <span class="hud-k">反弹次数</span>
+        <span class="hud-v" id="hud-total">0</span>
+      </div>
+      <div class="hud-chip dim" id="hud-run-chip">
+        <span class="hud-k">本局</span>
+        <span class="hud-v" id="hud-run">0</span>
+      </div>
+      <div class="hud-chip accent">
+        <span class="hud-k">Lv</span>
+        <span class="hud-v" id="hud-lv">1</span>
+      </div>
+    </div>
+
+    <div id="hint" class="hint">任意方向拖动蓄力（含往地面射）· 松手发射 · 撞墙一次计 10 次</div>
+
+    <!-- ============ 游戏结束 ============ -->
+    <div id="over" class="over hidden">
+      <div class="over-card">
+        <div class="over-boom">💥</div>
+        <h2>仓鼠自爆了！</h2>
+        <div class="over-main">
+          <span class="over-num" id="over-bounces">0</span>
+          <span class="over-unit">次反弹</span>
+        </div>
+        <div class="over-sub">撞墙 <b id="over-hits">0</b> 次 · 飞行 <b id="over-time">0.0</b> 秒</div>
+        <div class="over-earn">每次撞墙计 <b>10</b> 次 · 本局计入 <b id="over-earn">0</b> 次反弹</div>
+        <div class="over-actions">
+          <button id="btn-again" class="btn-primary">再来一局</button>
+          <button id="btn-menu" class="btn-ghost">去升级</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+  </main>
+
+  <!-- ================= 右侧面板 ================= -->
+  <aside id="panel" class="panel">
+    <header class="panel-head">
+      <img class="mascot" src="assets/hamster-face.svg" alt="仓鼠">
+      <div class="title-wrap">
+        <h1>让仓鼠飞</h1>
+        <p class="sub">拉满弓弦，让它沿网页边缘疯狂弹跳</p>
+      </div>
+      <button id="btn-collapse" class="round-btn small" title="收起面板">✕</button>
+    </header>
+
+    <div class="panel-body">
+      <div class="balance">
+        <span class="balance-k">累计反弹次数</span>
+        <span class="balance-v" id="balance">0</span>
+      </div>
+
+      <section class="cur">
+        <div class="cur-lv">
+          <span class="cur-lv-num" id="cur-lv">Lv.1</span>
+          <span class="cur-lv-name" id="cur-name">新手仓鼠</span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat">
+            <span class="stat-k">蓄力时间</span>
+            <span class="stat-v" id="st-charge">1.19s</span>
+            <span class="stat-d" id="st-charge-d">上限 50%</span>
+          </div>
+          <div class="stat">
+            <span class="stat-k">反弹次数</span>
+            <span class="stat-v" id="st-bounce">×10</span>
+            <span class="stat-d" id="st-bounce-d">衰减 30%</span>
+          </div>
+          <div class="stat">
+            <span class="stat-k">飞行速度</span>
+            <span class="stat-v" id="st-speed">4,030</span>
+            <span class="stat-d" id="st-speed-d">px/s 满蓄</span>
+          </div>
+        </div>
+
+        <button id="btn-upgrade" class="btn-upgrade">
+          <span class="up-main" id="up-main">升级到 Lv.2</span>
+          <span class="up-cost" id="up-cost">400 次反弹</span>
+        </button>
+      </section>
+
+      <section class="ladder">
+        <div class="ladder-head">
+          <span>等级阶梯</span>
+          <span class="ladder-hint">1 → 9 级</span>
+        </div>
+        <div id="ladder" class="ladder-list"></div>
+      </section>
+    </div>
+
+    <footer class="panel-foot">
+      <button id="btn-sound" class="mini-btn">🔊 音效开</button>
+      <button id="btn-reset" class="mini-btn ghost">重置存档</button>
+      <p class="credit">素材：Pixor · mutantleg（CC0）</p>
+    </footer>
+  </aside>
+</div>
+
+<script src="js/sprites.js"></script>
+<script src="js/config.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
