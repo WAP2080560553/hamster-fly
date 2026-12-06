@@ -23,17 +23,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # enablement: true 会自动为本仓库开启 Pages（首次运行无需手动去设置页）
+      # enablement: true 会自动为本仓库开启 Pages，首次运行无需手动去设置页
       - uses: actions/configure-pages@v5
         with:
           enablement: true
 
-      # 只发布游戏本体，tools / raw-assets 等开发文件不必上线
+      # 只发布游戏本体；tools / raw-assets 等开发文件不必上线。
+      # 逐个判断存在性，某个可选目录缺失也不会让整个部署失败。
       - name: Prepare site
         run: |
+          set -euo pipefail
           mkdir -p _site
-          cp -r index.html .nojekyll css js assets _site/
-          cp README.md CREDITS.md _site/
+
+          for f in index.html README.md CREDITS.md LICENSE; do
+            if [ -f "$f" ]; then
+              cp "$f" _site/
+            else
+              echo "skip file: $f"
+            fi
+          done
+
+          for d in css js assets; do
+            if [ -d "$d" ]; then
+              cp -r "$d" _site/
+            else
+              echo "skip dir: $d"
+            fi
+          done
+
+          touch _site/.nojekyll
+
+          echo "--- 发布内容 ---"
+          find _site -type f | sort
 
       - uses: actions/upload-pages-artifact@v3
         with:
