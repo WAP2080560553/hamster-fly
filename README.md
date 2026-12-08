@@ -33,6 +33,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 > **素材与代码分开授权**：游戏内的两张像素精灵（弹弓、仓鼠）均为 **CC0**，不属于本项目代码，
 > LGPL-3.0 不覆盖它们；素材来源与授权详见 [CREDITS.md](CREDITS.md)。
 > 面板上那个仓鼠头像来自 OpenMoji（**CC BY-SA 4.0**），同样独立于 LGPL。
+> 撞墙萌音使用了 1 项 **CC-BY 3.0** 音频素材（作者 bart），**必须在游戏内保留署名** —— 页脚已有对应文字，请勿删除。
 
 ---
 
@@ -61,6 +62,43 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 往地面射也完全有效：仓鼠先砸到地面，被地面弹起后冲向天花板，然后继续在四面之间弹跳，最后动能耗尽才自爆。
 
 蓄力时仓鼠头顶会显示预测反弹次数，方便判断这一发值不值。
+
+---
+
+## 撞墙萌音
+
+仓鼠每撞一次墙都会「吱」一声，用的是**真实录音采样**，不是合成音。三个变体随机轮换，
+音高随撞击强度升高（`rate = (0.94 + i × 0.18) × 随机抖动`），越猛的撞击叫得越尖：
+
+| 变体 | 音色 | 时长 | 来源 |
+|---|---|---|---|
+| `hit1` | 真仓鼠吱叫 | 130ms | Freesound #815243（lusania，CC0） |
+| `hit2` | 橡皮玩具 squeak | 218ms | Squeak toy sounds（bart，CC0） |
+| `hit3` | 萌系「嗷呜」 | 114ms | 24 cute fighting voices（bart，**CC-BY 3.0**） |
+
+采样以 base64 内嵌在 `js/sfx-data.js`（22050Hz 单声道，共约 90KB），**不额外发请求、无跨域问题**，
+双击 `index.html` 也能出声。
+
+### 为什么需要限流
+
+满蓄 Lv9 时，一局会撞墙 **203 次**，间隔中位数只有 **33ms**（p10 = 17ms）。而采样长达 94–218ms，
+若沿用原来合成音的 18ms 限流，会同时叠十几层、削顶并糊成一片嗡鸣。所以：
+
+- `HIT_MIN_MS = 62` —— 采样最小间隔，避免重叠
+- `HIT_MAX_VOICES = 4` —— 同时最多 4 层，超出直接丢弃（不排队）
+
+压测结果：Lv9 的 143 次撞击 → 播放 69 次采样、0 次回退、并发峰值 3 层（未触顶）。
+
+### 采样加载失败时
+
+`decodeAudioData` 任一失败就整体回退到原来的噪声合成音（`bncGain` / `bncFilt` 总线），
+不会出现「一半采样一半噪声」的混杂。可用 `SFX.__debug()` 查看当前状态：
+
+```js
+SFX.__debug()
+// { ready: true, variants: 3, durations: [...], voices: 0,
+//   stats: { sample: 69, fallback: 0, throttled: 0 }, ... }
+```
 
 ---
 
@@ -150,12 +188,17 @@ hamster-fly/
 │   ├── sprites.js        内嵌 base64 精灵（图片加载失败时回落）
 │   ├── config.js         全部数值（等级曲线、花费、物理常数）
 │   ├── physics.js        重力抛体 + 四面反弹 + 预测模拟
-│   ├── audio.js          WebAudio 合成音效（蓄力/发射/反弹/爆炸/升级）
+│   ├── sfx-data.js       内嵌 base64 撞墙音效采样（3 个变体，约 90KB）
+│   ├── audio.js          WebAudio：采样播放 + 合成音效（蓄力/发射/反弹/爆炸/升级）
 │   └── game.js           渲染、交互、存档、升级、粒子特效
 ├── favicon.svg           页面图标
+├── assets/               两张 CC0 像素素材（开发用；发布子集不含，页面回落 js/sprites.js 的内嵌副本）
+├── raw-assets/           素材原始下载副本（开发用，游戏不加载）
+├── dist/index.html       打包产物（单文件版，由 tools/bundle.js 生成）
+├── tools/                开发辅助脚本（见下；开发用，不随页面发布）
 ├── LICENSE               LGPL-3.0 全文
 ├── CREDITS.md            素材来源与授权
-└── .github/workflows/deploy.yml   GitHub Pages 自动部署
+└── .github/workflows/deploy.yml   GitHub Pages 部署说明
 ```
 
 ### 开发辅助脚本
@@ -164,12 +207,22 @@ hamster-fly/
 |---|---|
 | `node tools/eval.js` | 打印上面那张数值表（反弹次数、时长、升级节奏、预测误差） |
 | `node tools/probe.js <场景>` | 用 CDP 驱动 headless Chrome 截图验证。场景见 `tools/scenes.js`：`idle` / `charge` / `chargeFull` / `drag` / `dragall` / `dragdown` / `dragup` / `alldirs` / `downdir` / `fly` / `gravity` / `over` / `highlv` / `upgrade` / `play` / `buttons` / `persist` / `responsive` / `narrow` / `collapsed` |
+| `node tools/regress.js [场景...]` | 依次跑全部（或指定）probe 场景，汇总异常。全绿才算通过 |
 | `node tools/crop.js in.png out.png x y w h zoom` | 放大截图局部，检查像素细节 |
 | `node tools/png-map.js <png>` | 打印 PNG 的 alpha / 亮度字符图 |
 | `node tools/make-sprites.js` | 从 `raw-assets` 重新生成抠好背景的 `assets/hamster.png` |
+| `node tools/build-sfx.js` | 从 `raw-assets/sfx` 重新生成 `js/sfx-data.js`（裁剪/升调/滤波/编码） |
+| `node tools/check-sfx.js` | 校验音效解码状态、变体数、突发 200 次不报错 |
+| `node tools/check-sfx-timing.js` | 40ms 间隔连打 30 次，检查变体轮换与限流 |
+| `node tools/check-sfx-density.js` | 逐级模拟，统计撞墙间隔分布（限流阈值的依据） |
+| `node tools/check-sfx-game.js` | 走真实游戏主循环，确认 onBounce 真的触发采样 |
+| `node tools/render-sfx.js [强度]` | 离线渲染音效为 WAV 落到 `_sfx-out/`，输出 peak/rms/削顶 |
+| `node tools/stress-sfx.js` | 用 Lv9 真实撞击时间序列压测并发 |
+| `node tools/audio-analyze.js <wav>` | 分析 WAV 的峰值频率/频谱重心 |
+| `node tools/bundle.js` | 把外链 CSS/JS 内联成 `dist/index.html` |
+| `node tools/verify-dist.js` | 校验 `dist/index.html` 引用的文件都存在 |
 | `node tools/tune.js` | 重力 / 地面弹性 / 空气阻力的参数扫描 |
 | `node tools/charge.js` | 对比不同重力方案下的蓄力增益 |
-| `node tools/verify-dist.js` | 按 Pages 真实布局验证一遍能否跑起来 |
 
 `probe.js` 需要本机装有 Chrome（路径写在脚本顶部）。
 
@@ -181,6 +234,12 @@ hamster-fly/
 
 - **弹弓** — [Pixor Free Library](https://pixor.art/library/weapons/slingshot/)，作者 Frakassets，CC0。
 - **仓鼠** — [OpenGameArt: World's Strongest Hamster](https://opengameart.org/content/worlds-strongest-hamster-in-the-underground-empire-gfx)，作者 mutantleg，CC0。原始精灵带绿幕背景，本项目抠成透明通道后使用。
+
+撞墙音效素材：
+
+- **hamster Squeak** — [Freesound #815243](https://freesound.org/people/lusania/sounds/815243/)，作者 lusania，CC0。
+- **Squeak toy sounds** — [OpenGameArt](https://opengameart.org/content/squeak-toy-sounds)，作者 bart，CC0。
+- **24 cute fighting game voice recordings** — [OpenGameArt](https://opengameart.org/content/24-cute-fighting-game-voice-recordings)，作者 bart，**CC-BY 3.0**（需署名，页脚已注明）。
 
 CC0 不强制署名，但仍在此致谢。完整的授权说明与文件对应关系见 [CREDITS.md](CREDITS.md)。
 
