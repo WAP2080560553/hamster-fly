@@ -76,8 +76,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 | `hit2` | 橡皮玩具 squeak | 218ms | Squeak toy sounds（bart，CC0） |
 | `hit3` | 萌系「嗷呜」 | 114ms | 24 cute fighting voices（bart，**CC-BY 3.0**） |
 
-采样以 base64 内嵌在 `js/sfx-data.js`（22050Hz 单声道，共约 90KB），**不额外发请求、无跨域问题**，
-双击 `index.html` 也能出声。
+采样以 base64 内嵌在 `js/sfx-data.js`（22050Hz 单声道，三个合计约 31KB，gzip 后更小），
+**不额外发请求、无跨域问题**，双击 `index.html` 也能出声。
 
 ### 为什么需要限流
 
@@ -188,7 +188,7 @@ hamster-fly/
 │   ├── sprites.js        内嵌 base64 精灵（图片加载失败时回落）
 │   ├── config.js         全部数值（等级曲线、花费、物理常数）
 │   ├── physics.js        重力抛体 + 四面反弹 + 预测模拟
-│   ├── sfx-data.js       内嵌 base64 撞墙音效采样（3 个变体，约 90KB）
+│   ├── sfx-data.js       内嵌 base64 撞墙音效采样（3 个变体，约 31KB）
 │   ├── audio.js          WebAudio：采样播放 + 合成音效（蓄力/发射/反弹/爆炸/升级）
 │   └── game.js           渲染、交互、存档、升级、粒子特效
 ├── favicon.svg           页面图标
